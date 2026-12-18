@@ -1,0 +1,137 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>A fuga de Felipe</title>
+<meta name="claude:search" content="Jogo 3D em primeira pessoa passado numa senzala brasileira do século XIX, à noite. O jogador controla Felipe, procura três chaves (uma na própria cela, uma no salão, uma no galpão do pátio), foge do feitor com sua lanterna e abre o portão. Gráficos noturnos à luz da lua, com controles de toque ou teclado e mouse. Também chamado de jogo de fuga, jogo de furtividade, escape game histórico.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* layout: full-screen first-person view, HUD pinned to the edges, story panels centered over a dimmed scene */
+:root {
+  --night: #070b17;
+  --deep: #0e1730;
+  --moon: #c8d5ff;
+  --lamp: #ffb454;
+  --ember: #e5532d;
+  --ink: #e9edf8;
+  --dim: #94a0c0;
+  --ui: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --story: 'Spectral', Georgia, serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { margin: 0; background: var(--night); color: var(--ink); font-family: var(--story); overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#app { position: fixed; inset: 0; background: var(--night); }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 52%, rgba(2, 4, 10, .62) 100%); }
+#flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(229, 83, 45, .9) 100%); transition: opacity .15s; }
+.cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(233, 237, 248, .55); pointer-events: none; }
+
+/* HUD */
+#hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s; }
+#hud.show { opacity: 1; }
+.top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-left, 0px)) 0 max(16px, env(safe-area-inset-right, 0px)); }
+.keys { display: flex; align-items: center; gap: 8px; font-family: var(--ui); font-weight: 600; letter-spacing: .08em; color: var(--dim); font-size: 15px; text-transform: uppercase; background: rgba(7, 11, 23, .55); padding: 7px 12px; border-radius: 4px; }
+.kslot { width: 26px; height: 26px; color: #4a5575; transition: color .3s, filter .3s; }
+.kslot.on { color: var(--lamp); filter: drop-shadow(0 0 6px rgba(255, 180, 84, .8)); }
+.obj { max-width: min(58%, 26rem); text-align: right; background: rgba(7, 11, 23, .55); padding: 8px 12px; border-radius: 4px; }
+.obj b { display: block; font-family: var(--ui); font-weight: 600; font-size: 12px; letter-spacing: .16em; color: var(--lamp); text-transform: uppercase; margin-bottom: 2px; }
+.obj span { font-size: 14px; line-height: 1.35; color: var(--ink); }
+#alert { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 74px); transform: translateX(-50%); width: min(60%, 18rem); opacity: 0; transition: opacity .2s; text-align: center; font-family: var(--ui); font-weight: 600; letter-spacing: .2em; font-size: 12px; color: var(--ember); text-transform: uppercase; }
+#alert.show { opacity: 1; }
+#alert i { display: block; margin-top: 4px; height: 5px; background: rgba(229, 83, 45, .25); border-radius: 3px; overflow: hidden; }
+#alertbar { display: block; height: 100%; width: 0; background: var(--ember); }
+#msg, #prompt { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); text-align: center; opacity: 0; transition: opacity .35s; }
+#msg { bottom: calc(env(safe-area-inset-bottom, 0px) + 168px); font-size: 17px; font-style: italic; line-height: 1.35; padding: 8px 14px; background: rgba(7, 11, 23, .7); border-radius: 4px; }
+#prompt { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); font-family: var(--ui); font-weight: 600; letter-spacing: .12em; font-size: 18px; text-transform: uppercase; color: var(--lamp); text-shadow: 0 1px 6px #000; }
+#msg.show, #prompt.show { opacity: 1; }
+.hint { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); font-family: var(--ui); letter-spacing: .1em; font-size: 13px; color: var(--dim); text-transform: uppercase; }
+.touch .hint { display: none; }
+
+/* touch controls */
+#stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(200, 213, 255, .35); background: rgba(200, 213, 255, .08); opacity: 0; pointer-events: none; transition: opacity .15s; }
+#stick.show { opacity: 1; }
+#knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; border-radius: 50%; background: rgba(200, 213, 255, .45); transform: translate(-50%, -50%); }
+.pad { display: none; position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
+.touch .pad { display: flex; }
+.btn { pointer-events: auto; font-family: var(--ui); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); border: 2px solid rgba(200, 213, 255, .4); background: rgba(14, 23, 48, .62); border-radius: 50%; touch-action: none; }
+#btnAct { width: 84px; height: 84px; font-size: 16px; opacity: .45; }
+#btnAct.ready { opacity: 1; border-color: var(--lamp); color: var(--lamp); box-shadow: 0 0 18px rgba(255, 180, 84, .35); }
+#btnCrouch { width: 60px; height: 60px; font-size: 11px; }
+#btnCrouch.on { background: rgba(200, 213, 255, .3); border-color: var(--moon); }
+
+/* panels */
+.layer { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 16px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px)); background: linear-gradient(180deg, rgba(5, 8, 18, .55), rgba(5, 8, 18, .88)); overflow-y: auto; touch-action: pan-y; }
+.layer.show { display: flex; }
+.panel { max-width: 34rem; margin: auto; }
+.panel .eyebrow { font-family: var(--ui); font-weight: 600; letter-spacing: .22em; font-size: 13px; color: var(--lamp); text-transform: uppercase; }
+.panel h1 { font-family: var(--story); font-weight: 600; font-size: clamp(2.2rem, 9vw, 3.4rem); line-height: 1.02; margin: 6px 0 16px; letter-spacing: -.01em; text-wrap: balance; }
+.panel p { font-size: 17px; line-height: 1.5; margin: 0 0 12px; color: #d6dcee; max-width: 62ch; }
+.panel p.small { font-size: 14px; color: var(--dim); }
+.panel .how { font-family: var(--ui); letter-spacing: .06em; font-size: 15px; color: var(--moon); text-transform: uppercase; margin: 14px 0 18px; line-height: 1.5; }
+.go { font-family: var(--ui); font-weight: 600; letter-spacing: .16em; text-transform: uppercase; font-size: 18px; color: #1a1205; background: var(--lamp); border: 0; padding: 14px 28px; border-radius: 4px; cursor: pointer; touch-action: manipulation; }
+.go:focus-visible { outline: 3px solid var(--moon); outline-offset: 3px; }
+#caught { background: radial-gradient(ellipse at center, rgba(120, 30, 10, .45), rgba(5, 8, 18, .92)); text-align: center; }
+#caught .panel { text-align: center; }
+#caught h2 { font-weight: 600; font-size: clamp(1.8rem, 7vw, 2.6rem); margin: 0 0 8px; }
+@media (prefers-reduced-motion: reduce) { #msg, #prompt, #hud, #alert { transition: none; } }
+</style>
+
+<div id="app">
+  <canvas id="c"></canvas>
+  <div class="vig"></div>
+  <div id="flash"></div>
+  <div class="cross"></div>
+
+  <div id="hud">
+    <div class="top">
+      <div class="keys" aria-label="Chaves encontradas">
+        <svg class="kslot" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4a5 5 0 1 0 4.6 7H14v2h2v-2h1.5v2.5h2V11H22V9h-10.4A5 5 0 0 0 7 4zm0 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>
+        <svg class="kslot" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4a5 5 0 1 0 4.6 7H14v2h2v-2h1.5v2.5h2V11H22V9h-10.4A5 5 0 0 0 7 4zm0 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>
+        <svg class="kslot" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4a5 5 0 1 0 4.6 7H14v2h2v-2h1.5v2.5h2V11H22V9h-10.4A5 5 0 0 0 7 4zm0 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>
+        <span id="kcount">0/3</span>
+      </div>
+      <div class="obj"><b>Objetivo</b><span id="objtext"></span></div>
+    </div>
+    <div id="alert">Alerta<i><span id="alertbar"></span></i></div>
+    <div id="msg"></div>
+    <div id="prompt"></div>
+    <div class="hint">WASD andar · mouse olhar · E pegar · C agachar</div>
+  </div>
+
+  <div id="stick"><div id="knob"></div></div>
+  <div class="pad">
+    <button class="btn" id="btnAct" type="button">Pegar</button>
+    <button class="btn" id="btnCrouch" type="button">Agachar</button>
+  </div>
+
+  <div id="caught" class="layer"><div class="panel"><h2>O feitor viu você.</h2><p>Você é levado de volta à cela. As chaves que encontrou continuam com você.</p></div></div>
+
+  <div id="intro" class="layer show">
+    <div class="panel">
+      <div class="eyebrow">Vale do Paraíba · 1856</div>
+      <h1>A fuga de Felipe</h1>
+      <p>Felipe trabalha nos cafezais desde criança. Esta noite a lua está alta e o feitor faz a ronda com uma lanterna.</p>
+      <p>O portão da fazenda é trancado com três cadeados. Encontre as três chaves, uma delas escondida na sua própria cela, e fuja antes do amanhecer.</p>
+      <p class="how">Fique fora da luz do feitor. Agachado, você faz menos barulho e é visto de menos longe.</p>
+      <button class="go" id="start" type="button">Começar</button>
+      <p class="small" style="margin-top:16px">Baseado na história real da escravidão no Brasil. O jogo não mostra violência.</p>
+    </div>
+  </div>
+
+  <div id="end" class="layer">
+    <div class="panel">
+      <div class="eyebrow">Liberdade</div>
+      <h1>Felipe cruzou o portão.</h1>
+      <p>A estrada leva à mata. Muitas pessoas escravizadas fugiram dessa forma e formaram quilombos, comunidades de resistência como o Quilombo dos Palmares, que existiu durante a maior parte do século XVII.</p>
+      <p>A escravidão só foi abolida no Brasil em 13 de maio de 1888, com a Lei Áurea. O país foi o último das Américas a acabar com ela.</p>
+      <button class="go" id="again" type="button">Jogar de novo</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="world1.js"></script>
+<script src="world2.js"></script>
+<script src="game.js"></script>
+
+</body></html>
